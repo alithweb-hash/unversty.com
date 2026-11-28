@@ -194,28 +194,50 @@ function setupEvents() {
     // Assignments Events
     if (els.numAssignmentsInput) {
         els.numAssignmentsInput.value = state.numAssignments;
-        els.numAssignmentsInput.addEventListener('change', (e) => {
-            let n = parseInt(e.target.value) || 5;
+        const handleNumAssignmentsChange = (e) => {
+            const oldN = state.numAssignments || 5;
+            let n = parseInt(e.target.value);
+            if (isNaN(n) || n < 1) return;
             n = Math.min(5, Math.max(1, n));
-            e.target.value = n;
+            if (parseInt(e.target.value) !== n) e.target.value = n;
+
+            const oldMax = oldN === 4 ? 2.5 : (oldN === 5 ? 2 : (oldN > 0 ? +(10 / oldN).toFixed(2) : 2));
+            const maxPerAsn = n === 4 ? 2.5 : (n === 5 ? 2 : (n > 0 ? +(10 / n).toFixed(2) : 2));
+
             state.numAssignments = n;
             localStorage.setItem('numAssignments', n);
-            renderAssignments();
 
             // Re-calculate and persist grades for all students according to the new count
-            const maxPerAsn = n === 4 ? 2.5 : (n === 5 ? 2 : (n > 0 ? +(10 / n).toFixed(2) : 2));
             state.students.forEach(stu => {
-                const g = state.grades[stu.id] || {};
-                const scores = g.assignmentScores || [];
+                if (!state.grades[stu.id]) state.grades[stu.id] = {};
+                const g = state.grades[stu.id];
+                const scores = Array.isArray(g.assignmentScores) ? [...g.assignmentScores] : [];
+                const subs = Array.isArray(g.assignmentSubmitted) ? [...g.assignmentSubmitted] : [];
                 let sum = 0;
                 let hasAny = false;
                 for (let i = 0; i < n; i++) {
                     const val = scores[i];
+                    const isSub = !!subs[i];
                     if (val !== '' && val !== null && val !== undefined && !isNaN(parseFloat(val))) {
-                        sum += Math.min(maxPerAsn, Math.max(0, parseFloat(val)));
+                        let numVal = parseFloat(val);
+                        if (oldN !== n && oldMax > 0) {
+                            if (Math.abs(numVal - oldMax) < 0.01 || numVal > maxPerAsn) {
+                                numVal = maxPerAsn;
+                            } else {
+                                numVal = +(numVal * (maxPerAsn / oldMax)).toFixed(2);
+                            }
+                        }
+                        numVal = Math.min(maxPerAsn, Math.max(0, numVal));
+                        scores[i] = numVal;
+                        sum += numVal;
+                        hasAny = true;
+                    } else if (isSub) {
+                        scores[i] = maxPerAsn;
+                        sum += maxPerAsn;
                         hasAny = true;
                     }
                 }
+                g.assignmentScores = scores;
                 if (hasAny) {
                     const finalGrade = Math.min(10, Math.max(0, parseFloat(sum.toFixed(2))));
                     if (window.updateGrade) {
@@ -225,10 +247,14 @@ function setupEvents() {
                     }
                 }
             });
+            renderAssignments();
+            renderGrades();
             if (state.currentSubject && window.dbService) {
                 window.dbService.saveGrades(state.currentSubject, state.grades);
             }
-        });
+        };
+        els.numAssignmentsInput.addEventListener('change', handleNumAssignmentsChange);
+        els.numAssignmentsInput.addEventListener('input', handleNumAssignmentsChange);
     }
 
     // Quizzes Events
@@ -883,12 +909,16 @@ function renderAssignments() {
         let sum = 0, graded = 0, submitted = 0;
         for (let i = 1; i <= n; i++) {
             const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${i}"]`);
-            if (sub && sub.checked) submitted++;
+            const isSub = !!(sub && sub.checked);
+            if (isSub) submitted++;
             const inp = document.querySelector(`.asn-input[data-stu="${stuId}"][data-asn="${i}"]`);
             const v = inp ? inp.value.trim() : '';
             if (v !== '' && !isNaN(parseFloat(v))) {
                 const valNum = Math.min(maxPerAsn, Math.max(0, parseFloat(v)));
                 sum += valNum;
+                graded++;
+            } else if (isSub) {
+                sum += maxPerAsn;
                 graded++;
             }
         }
@@ -902,11 +932,11 @@ function renderAssignments() {
         const subs = g.assignmentSubmitted || [];
         let html = `<td>${index + 1}</td><td style="font-weight: 600;">${stu.name}</td><td id="asn-count-${stu.id}" style="font-weight:bold;">0 / ${n}</td>`;
         for (let i = 1; i <= n; i++) {
-            let val = (scores[i-1] !== undefined && scores[i-1] !== null) ? scores[i-1] : '';
+            let val = (scores[i-1] !== undefined && scores[i-1] !== null && scores[i-1] !== '') ? scores[i-1] : (subs[i-1] ? maxPerAsn : '');
             if (val !== '' && !isNaN(parseFloat(val)) && parseFloat(val) > maxPerAsn) {
                 val = maxPerAsn;
             }
-            const checked = subs[i-1] ? 'checked' : '';
+            const checked = (subs[i-1] || (val !== '' && parseFloat(val) > 0)) ? 'checked' : '';
             html += `<td style="white-space: nowrap;">
                 <input type="checkbox" class="asn-submit" data-stu="${stu.id}" data-asn="${i}" ${checked} title="سلّم الواجب" style="cursor:pointer; width:16px; height:16px; vertical-align: middle;">
                 <input type="number" class="modern-input asn-input" data-stu="${stu.id}" data-asn="${i}" value="${val}" step="any" min="0" max="${maxPerAsn}" placeholder="من ${maxPerAsn}" style="width: 65px; padding: 4px; text-align: center;">
@@ -935,14 +965,21 @@ function renderAssignments() {
         const scores = [], subs = [];
         for (let i = 1; i <= n; i++) {
             const inp = document.querySelector(`.asn-input[data-stu="${stuId}"][data-asn="${i}"]`);
+            const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${i}"]`);
+            const isSub = !!(sub && sub.checked);
             const v = inp ? inp.value.trim() : '';
-            const valNum = (v !== '' && !isNaN(parseFloat(v))) ? Math.min(maxPerAsn, Math.max(0, parseFloat(v))) : '';
+            let valNum = '';
+            if (v !== '' && !isNaN(parseFloat(v))) {
+                valNum = Math.min(maxPerAsn, Math.max(0, parseFloat(v)));
+            } else if (isSub) {
+                valNum = maxPerAsn;
+                if (inp) inp.value = maxPerAsn;
+            }
             scores.push(valNum);
             if (inp && valNum !== '' && parseFloat(v) > maxPerAsn) {
                 inp.value = valNum;
             }
-            const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${i}"]`);
-            subs.push(!!(sub && sub.checked));
+            subs.push(isSub);
         }
         if (!state.grades[stuId]) state.grades[stuId] = {};
         state.grades[stuId].assignmentScores = scores;
@@ -958,12 +995,33 @@ function renderAssignments() {
 
     document.querySelectorAll('.asn-input, .asn-submit').forEach(el => {
         const stuId = el.getAttribute('data-stu');
-        el.addEventListener('input', () => refreshRow(stuId));
+        const asnIdx = el.getAttribute('data-asn');
+        el.addEventListener('input', () => {
+            if (el.classList.contains('asn-input')) {
+                const v = el.value.trim();
+                if (v !== '' && !isNaN(parseFloat(v)) && parseFloat(v) > maxPerAsn) {
+                    el.value = maxPerAsn;
+                }
+                const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${asnIdx}"]`);
+                if (sub) sub.checked = (v !== '' && parseFloat(v) > 0);
+            }
+            refreshRow(stuId);
+        });
         el.addEventListener('change', () => {
-            // Entering a grade marks the assignment as submitted automatically
-            if (el.classList.contains('asn-input') && el.value.trim() !== '') {
-                const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${el.getAttribute('data-asn')}"]`);
-                if (sub) sub.checked = true;
+            if (el.classList.contains('asn-submit')) {
+                const inp = document.querySelector(`.asn-input[data-stu="${stuId}"][data-asn="${asnIdx}"]`);
+                if (inp) {
+                    if (el.checked) {
+                        if (inp.value.trim() === '' || parseFloat(inp.value) === 0) {
+                            inp.value = maxPerAsn;
+                        }
+                    } else {
+                        inp.value = '';
+                    }
+                }
+            } else if (el.classList.contains('asn-input')) {
+                const sub = document.querySelector(`.asn-submit[data-stu="${stuId}"][data-asn="${asnIdx}"]`);
+                if (sub) sub.checked = (el.value.trim() !== '' && parseFloat(el.value) > 0);
             }
             persist(stuId);
         });
@@ -1838,15 +1896,21 @@ function renderGrades() {
         if (qz !== '') qz = Math.round(parseFloat(qz)); // Force round for display
 
         let asn = g.assignment !== undefined ? g.assignment : '';
-        if (g.assignmentScores && Array.isArray(g.assignmentScores) && g.assignmentScores.length > 0) {
+        if ((g.assignmentScores && Array.isArray(g.assignmentScores) && g.assignmentScores.length > 0) ||
+            (g.assignmentSubmitted && Array.isArray(g.assignmentSubmitted) && g.assignmentSubmitted.length > 0)) {
             let asnSum = 0;
             let hasAny = false;
             const n = state.numAssignments || 5;
             const maxPerAsn = n === 4 ? 2.5 : (n === 5 ? 2 : (n > 0 ? +(10 / n).toFixed(2) : 2));
+            const scores = g.assignmentScores || [];
+            const subs = g.assignmentSubmitted || [];
             for (let i = 0; i < n; i++) {
-                const val = g.assignmentScores[i];
+                const val = scores[i];
                 if (val !== '' && val !== null && val !== undefined && !isNaN(parseFloat(val))) {
                     asnSum += Math.min(maxPerAsn, Math.max(0, parseFloat(val)));
+                    hasAny = true;
+                } else if (subs[i]) {
+                    asnSum += maxPerAsn;
                     hasAny = true;
                 }
             }
