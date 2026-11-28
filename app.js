@@ -239,7 +239,7 @@ function setupEvents() {
                 }
                 g.assignmentScores = scores;
                 if (hasAny) {
-                    const finalGrade = Math.min(10, Math.max(0, parseFloat(sum.toFixed(2))));
+                    const finalGrade = Math.min(10, Math.max(0, Math.round(sum)));
                     if (window.updateGrade) {
                         window.updateGrade(stu.id, 'assignment', finalGrade);
                     } else {
@@ -922,7 +922,7 @@ function renderAssignments() {
                 graded++;
             }
         }
-        sum = Math.min(10, Math.max(0, parseFloat(sum.toFixed(2))));
+        sum = Math.min(10, Math.max(0, Math.round(sum)));
         return { sum, graded, submitted };
     };
 
@@ -984,7 +984,7 @@ function renderAssignments() {
         if (!state.grades[stuId]) state.grades[stuId] = {};
         state.grades[stuId].assignmentScores = scores;
         state.grades[stuId].assignmentSubmitted = subs;
-        const finalGrade = Math.min(10, Math.max(0, parseFloat(r.sum.toFixed(2))));
+        const finalGrade = Math.min(10, Math.max(0, Math.round(r.sum)));
         if (window.updateGrade) {
             window.updateGrade(stuId, 'assignment', finalGrade);
         } else {
@@ -1915,10 +1915,11 @@ function renderGrades() {
                 }
             }
             if (hasAny) {
-                asn = Math.min(10, Math.max(0, parseFloat(asnSum.toFixed(2))));
+                asn = Math.min(10, Math.max(0, Math.round(asnSum)));
                 g.assignment = asn;
             }
         }
+        if (asn !== '') asn = Math.round(parseFloat(asn));
 
         const lab = g.lab !== undefined ? g.lab : '';
         const prac = g.practical !== undefined ? g.practical : '';
