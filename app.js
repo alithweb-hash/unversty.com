@@ -276,12 +276,19 @@ function setupEvents() {
                     const val = (valStr !== '' && !isNaN(parseFloat(valStr))) ? parseFloat(valStr) : '';
                     shortQuizzes.push(val);
                 }
-                state.grades[stu.id].shortQuizzes = shortQuizzes;
+                const g = state.grades[stu.id];
+                g.shortQuizzes = shortQuizzes;
                 const { roundedAvg } = calculateTopQuizzes(shortQuizzes);
-                state.grades[stu.id].quizzes = roundedAvg;
+                g.quizzes = roundedAvg;
+                const form40 = calculateFormative40(g.quizzes, g.assignment, g.lab, g.practical, g.report, g.seminar);
+                const midVal = parseFloat(g.midExam) || 0;
+                g.formative = parseFloat((form40 + midVal).toFixed(2));
+                g.formativeStatus = g.formative >= 25 ? 'ناجح' : 'راسب';
+                g.final = parseFloat((g.formative + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
+                g.status = g.final >= 50 ? 'ناجح' : 'راسب';
             });
             await window.dbService.saveGrades(state.currentSubject, state.grades);
-            showToast('تم حفظ الاختبارات وحساب معدل أعلى 3 اختبارات بنجاح', 'success');
+            showToast('تم حفظ الاختبارات وحساب معدل أعلى درجتين بنجاح', 'success');
             renderQuizzes();
         } catch(error) {
             console.error(error);
@@ -1028,7 +1035,7 @@ function renderAssignments() {
     });
 }
 
-// حساب مجموع ومعدل أعلى 3 اختبارات قصيرة فقط وترك الأقل درجة (القسمة دائماً على 3)
+// حساب مجموع ومعدل أعلى درجتين في الاختبارات القصيرة فقط (القسمة دائماً على 2)
 function calculateTopQuizzes(quizValues) {
     const validScores = [];
     (quizValues || []).forEach(val => {
@@ -1037,9 +1044,9 @@ function calculateTopQuizzes(quizValues) {
         }
     });
     validScores.sort((a, b) => b - a);
-    const topScores = validScores.slice(0, 3);
-    const sum = topScores.reduce((acc, curr) => acc + curr, 0);
-    const avg = topScores.length > 0 ? sum / 3 : 0;
+    const topScores = validScores.slice(0, 2);
+    const sum = parseFloat(topScores.reduce((acc, curr) => acc + curr, 0).toFixed(2));
+    const avg = topScores.length > 0 ? sum / 2 : 0;
     return { sum, avg, roundedAvg: Math.round(avg) };
 }
 
@@ -1054,8 +1061,8 @@ function renderQuizzes() {
         headerHtml += `<th>الاختبار ${i}</th>`;
     }
     headerHtml += `
-        <th style="background-color: #dcfce7;">مجموع أعلى 3</th>
-        <th style="background-color: #dbeafe;">المعدل (أعلى 3)</th>
+        <th style="background-color: #dcfce7;">مجموع أعلى درجتين</th>
+        <th style="background-color: #dbeafe;">المعدل (أعلى درجتين)</th>
     `;
     els.quizzesTableHeader.innerHTML = headerHtml;
     
