@@ -336,14 +336,14 @@ class ExcelService {
                 <tr>
                     <th style="border: 1px solid #000; width: 50px; background-color: #f3f4f6; padding: 8px;">ت</th>
                     <th style="border: 1px solid #000; width: 220px; background-color: #f3f4f6; padding: 8px;">اسم الطالب</th>
-                    <th style="border: 1px solid #000; width: 150px; background-color: #dbeafe; color: #1e40af; padding: 8px;">الدرجة النهائية (100%)</th>
+                    <th style="border: 1px solid #000; width: 150px; background-color: #dbeafe; color: #1e40af; padding: 8px;">الدرجة النهائية</th>
                 </tr>
             </thead>
             <tbody>
         `;
 
         let tsvLines = [
-            ['ت', 'اسم الطالب', 'الدرجة النهائية '].join('\t')
+            ['ت', 'اسم الطالب', 'الدرجة النهائية'].join('\t')
         ];
 
         students.forEach((student, index) => {
