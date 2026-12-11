@@ -343,7 +343,7 @@ class ExcelService {
         `;
 
         let tsvLines = [
-            ['ت', 'اسم الطالب', 'الدرجة النهائية (100%)'].join('\t')
+            ['ت', 'اسم الطالب', 'الدرجة النهائية '].join('\t')
         ];
 
         students.forEach((student, index) => {
