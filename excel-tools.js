@@ -323,6 +323,103 @@ class ExcelService {
             navigator.clipboard.writeText(clipboardText).then(finishExport);
         }
     }
+
+    static exportFinalGradesToGoogleSheets(students, grades, customUrl = '') {
+        if (!students || students.length === 0) {
+            alert('لا توجد بيانات لتصديرها');
+            return;
+        }
+
+        let html = `
+        <table dir="rtl" style="border-collapse: collapse; text-align: center; font-family: Cairo, Arial, sans-serif;">
+            <thead>
+                <tr>
+                    <th style="border: 1px solid #000; width: 50px; background-color: #f3f4f6; padding: 8px;">ت</th>
+                    <th style="border: 1px solid #000; width: 220px; background-color: #f3f4f6; padding: 8px;">اسم الطالب</th>
+                    <th style="border: 1px solid #000; width: 150px; background-color: #dbeafe; color: #1e40af; padding: 8px;">الدرجة النهائية (100%)</th>
+                </tr>
+            </thead>
+            <tbody>
+        `;
+
+        let tsvLines = [
+            ['ت', 'اسم الطالب', 'الدرجة النهائية (100%)'].join('\t')
+        ];
+
+        students.forEach((student, index) => {
+            const g = grades[student.id] || {};
+            const final = g.final !== undefined ? g.final : 0;
+            const finalStyle = final < 50
+                ? 'background-color: #fecaca; color: #dc2626;'
+                : 'background-color: #dbeafe; color: #1e40af;';
+
+            html += `
+                <tr>
+                    <td style="border: 1px solid #000; padding: 6px;">${index + 1}</td>
+                    <td style="border: 1px solid #000; padding: 6px; white-space: nowrap;"><strong>${student.name}</strong></td>
+                    <td style="border: 1px solid #000; padding: 6px; ${finalStyle} font-weight: bold;">${final}</td>
+                </tr>
+            `;
+
+            tsvLines.push([index + 1, student.name, final].join('\t'));
+        });
+
+        html += '</tbody></table>';
+        const clipboardText = tsvLines.join('\n');
+
+        const finishExport = () => {
+            alert("تم نسخ أسماء الطلبة والدرجات النهائية بنجاح!\n\nقم بالذهاب إلى جدولك واضغط (Ctrl+V) للصق البيانات.");
+            if (customUrl) {
+                window.open(customUrl, '_blank');
+            } else {
+                window.open('https://sheets.new', '_blank');
+            }
+        };
+
+        const legacyCopy = () => {
+            const ta = document.createElement('textarea');
+            ta.value = clipboardText;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            if (ok) finishExport();
+            else alert('تعذر النسخ إلى الحافظة.');
+        };
+
+        const plainCopy = () => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(clipboardText).then(finishExport).catch(legacyCopy);
+            } else {
+                legacyCopy();
+            }
+        };
+
+        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+            try {
+                const htmlBlob = new Blob([html], { type: 'text/html' });
+                const textBlob = new Blob([clipboardText], { type: 'text/plain' });
+                const clipboardItem = new ClipboardItem({
+                    'text/html': htmlBlob,
+                    'text/plain': textBlob
+                });
+
+                navigator.clipboard.write([clipboardItem])
+                    .then(finishExport)
+                    .catch(err => {
+                        console.warn('Rich text copy failed, falling back to plain text', err);
+                        plainCopy();
+                    });
+            } catch (e) {
+                plainCopy();
+            }
+        } else {
+            plainCopy();
+        }
+    }
 }
 
 window.ExcelService = ExcelService;

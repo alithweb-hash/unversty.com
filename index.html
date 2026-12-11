@@ -23,6 +23,7 @@
                 <li data-target="attendance"><i class='bx bxs-calendar-check'></i> <span>تسجيل الحضور</span></li>
                 <li data-target="students"><i class='bx bxs-user-detail'></i> <span>سجل الطلبة</span></li>
                 <li data-target="grades"><i class='bx bxs-bar-chart-alt-2'></i> <span>درجات الطلاب</span></li>
+                <li data-target="final-grades"><i class='bx bxs-award'></i> <span>الدرجات النهائية</span></li>
                 <li data-target="quizzes"><i class='bx bx-task'></i> <span>الاختبارات القصيرة</span></li>
                 <li data-target="assignments"><i class='bx bx-book-content'></i> <span>الواجبات</span></li>
                 <li data-target="warnings"><i class='bx bxs-error' style="color: #ef4444;"></i> <span>تقرير الإنذارات</span></li>
@@ -236,6 +237,33 @@
                             <tbody id="gradesTableBody">
                                 <!-- Populated dynamically -->
                                 <tr><td colspan="14" style="text-align: center;">يرجى إضافة طلاب أولاً</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Final Grades Summary View -->
+                <section id="final-grades" class="view">
+                    <div class="section-header-flex">
+                        <div>
+                            <h1 class="page-title">الدرجات النهائية</h1>
+                            <p class="text-muted" style="font-size: 0.9rem;">عرض اسم الطالب والدرجة النهائية (من 100%) مع إمكانية التصدير إلى Google Sheets.</p>
+                        </div>
+                        <button id="exportFinalGradesBtn" class="btn btn-primary"><i class='bx bxs-file-export'></i> تصدير لـ Google Sheets</button>
+                    </div>
+                    
+                    <div class="table-responsive mt-2">
+                        <table class="data-table" id="finalGradesTable" style="border: 1px solid #000;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 70px; border: 1px solid #000; text-align: center;">ت</th>
+                                    <th style="border: 1px solid #000; text-align: center;">اسم الطالب</th>
+                                    <th style="width: 180px; background-color: #dbeafe; color: #1e40af; border: 1px solid #000; text-align: center;">الدرجة النهائية (100%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="finalGradesTableBody">
+                                <!-- Populated dynamically -->
+                                <tr><td colspan="3" style="text-align: center;">يرجى إضافة طلاب أولاً</td></tr>
                             </tbody>
                         </table>
                     </div>

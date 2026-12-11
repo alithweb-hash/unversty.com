@@ -79,6 +79,10 @@ const els = {
     gradesTableBody: document.getElementById('gradesTableBody'),
     exportGradesBtn: document.getElementById('exportGradesBtn'),
     
+    // Final Grades Summary
+    finalGradesTableBody: document.getElementById('finalGradesTableBody'),
+    exportFinalGradesBtn: document.getElementById('exportFinalGradesBtn'),
+    
     // Quizzes
     quizzesTableBody: document.getElementById('quizzesTableBody'),
     quizzesTableHeader: document.getElementById('quizzesTableHeader'),
@@ -186,6 +190,7 @@ function setupEvents() {
             
             if (target === 'quizzes') renderQuizzes();
             if (target === 'assignments') renderAssignments();
+            if (target === 'final-grades') renderFinalGrades();
             
             renderAll();
         });
@@ -249,6 +254,7 @@ function setupEvents() {
             });
             renderAssignments();
             renderGrades();
+            renderFinalGrades();
             if (state.currentSubject && window.dbService) {
                 window.dbService.saveGrades(state.currentSubject, state.grades);
             }
@@ -785,6 +791,8 @@ function setupEvents() {
         if(activeSection === 'dashboard') tbody = els.dangerTableBody;
         if(activeSection === 'attendance') tbody = els.attendanceTableBody;
         if(activeSection === 'students') tbody = els.studentsTableBody;
+        if(activeSection === 'grades') tbody = els.gradesTableBody;
+        if(activeSection === 'final-grades') tbody = els.finalGradesTableBody;
         
         if (tbody) {
             const rows = tbody.querySelectorAll('tr');
@@ -890,6 +898,7 @@ function renderAll() {
     renderAttendance();
     renderStudents();
     renderGrades();
+    renderFinalGrades();
     renderWarnings();
     renderMaterials();
     renderQuizzes();
@@ -1987,6 +1996,78 @@ function renderGrades() {
     els.gradesTableBody.innerHTML = html;
 }
 
+function getComputedStudentFinal(studentId) {
+    const g = state.grades[studentId] || {};
+
+    let qz = g.quizzes !== undefined ? g.quizzes : '';
+    if (g.shortQuizzes && Array.isArray(g.shortQuizzes)) {
+        const { roundedAvg } = calculateTopQuizzes(g.shortQuizzes);
+        qz = roundedAvg;
+    }
+    if (qz !== '') qz = Math.round(parseFloat(qz));
+
+    let asn = g.assignment !== undefined ? g.assignment : '';
+    if ((g.assignmentScores && Array.isArray(g.assignmentScores) && g.assignmentScores.length > 0) ||
+        (g.assignmentSubmitted && Array.isArray(g.assignmentSubmitted) && g.assignmentSubmitted.length > 0)) {
+        let asnSum = 0;
+        let hasAny = false;
+        const n = state.numAssignments || 5;
+        const maxPerAsn = n === 4 ? 2.5 : (n === 5 ? 2 : (n > 0 ? +(10 / n).toFixed(2) : 2));
+        const scores = g.assignmentScores || [];
+        const subs = g.assignmentSubmitted || [];
+        for (let i = 0; i < n; i++) {
+            const val = scores[i];
+            if (val !== '' && val !== null && val !== undefined && !isNaN(parseFloat(val))) {
+                asnSum += Math.min(maxPerAsn, Math.max(0, parseFloat(val)));
+                hasAny = true;
+            } else if (subs[i]) {
+                asnSum += maxPerAsn;
+                hasAny = true;
+            }
+        }
+        if (hasAny) {
+            asn = Math.min(10, Math.max(0, Math.round(asnSum)));
+        }
+    }
+    if (asn !== '') asn = Math.round(parseFloat(asn));
+
+    const form40 = calculateFormative40(qz, asn, g.lab, g.practical, g.report, g.seminar);
+    const midVal = parseFloat(g.midExam) || 0;
+    const form = parseFloat((form40 + midVal).toFixed(2));
+    const final = parseFloat((form + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
+    return final;
+}
+
+function renderFinalGrades() {
+    if (!els.finalGradesTableBody) return;
+
+    if (state.students.length === 0 || !state.currentSubject) {
+        els.finalGradesTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center;">يرجى إضافة طلاب أولاً</td></tr>';
+        return;
+    }
+
+    let html = '';
+    state.students.forEach((student, index) => {
+        const final = getComputedStudentFinal(student.id);
+        if (state.grades[student.id]) {
+            state.grades[student.id].final = final;
+        }
+        const finalCellStyle = final < 50
+            ? 'background-color: #fecaca; color: #dc2626;'
+            : 'background-color: #dbeafe; color: #1e40af;';
+
+        html += `
+        <tr id="final-grade-row-${student.id}">
+            <td style="text-align: center; border: 1px solid #000;">${index + 1}</td>
+            <td style="white-space: nowrap; border: 1px solid #000;"><strong>${student.name}</strong></td>
+            <td style="text-align: center; ${finalCellStyle} font-weight: bold; font-size: 1.1rem; border: 1px solid #000;" class="final-grade-value">${final}</td>
+        </tr>
+        `;
+    });
+
+    els.finalGradesTableBody.innerHTML = html;
+}
+
 window.updateGrade = function(studentId, field, value) {
     if (!state.grades[studentId]) state.grades[studentId] = {};
     const val = value === '' ? '' : (parseFloat(value) || 0);
@@ -2019,6 +2100,16 @@ window.updateGrade = function(studentId, field, value) {
         statusEl.textContent = g.status;
         statusEl.style.color = final >= 50 ? 'green' : 'red';
     }
+
+    const finalTr = document.getElementById(`final-grade-row-${studentId}`);
+    if (finalTr) {
+        const finalValEl = finalTr.querySelector('.final-grade-value');
+        if (finalValEl) {
+            finalValEl.textContent = final;
+            finalValEl.style.backgroundColor = final < 50 ? '#fecaca' : '#dbeafe';
+            finalValEl.style.color = final < 50 ? '#dc2626' : '#1e40af';
+        }
+    }
     
     // Debounce save
     clearTimeout(window.saveGradesTimeout);
@@ -2045,6 +2136,22 @@ if (els.exportGradesBtn) {
         const subject = state.subjects.find(s => s.id === state.currentSubject);
         const customUrl = subject ? subject.sheetsUrl : '';
         window.ExcelService.exportGradesToGoogleSheets(state.students, state.grades, customUrl);
+    });
+}
+
+if (els.exportFinalGradesBtn) {
+    els.exportFinalGradesBtn.addEventListener('click', () => {
+        if (!state.currentSubject) {
+            showToast('الرجاء اختيار المادة أولاً', 'error');
+            return;
+        }
+        const finalGradesSnapshot = {};
+        state.students.forEach(student => {
+            finalGradesSnapshot[student.id] = { final: getComputedStudentFinal(student.id) };
+        });
+        const subject = state.subjects.find(s => s.id === state.currentSubject);
+        const customUrl = subject ? subject.sheetsUrl : '';
+        window.ExcelService.exportFinalGradesToGoogleSheets(state.students, finalGradesSnapshot, customUrl);
     });
 }
 
