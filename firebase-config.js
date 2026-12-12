@@ -90,19 +90,28 @@ class DatabaseService {
         }
     }
 
+    _sortStudents(students) {
+        return [...students].sort((a, b) => {
+            const oa = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+            const ob = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+            if (oa !== ob) return oa - ob;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+    }
+
     // Students
     async getStudents(subjectId) {
         if (!subjectId) return [];
         if (this.useFirebase && this.db) {
             try {
                 const snapshot = await this.db.collection(`subjects/${subjectId}/students`).get();
-                return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                return this._sortStudents(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
             } catch (e) {
                 console.warn("Firebase getStudents failed, fallback to local:", e);
-                return JSON.parse(localStorage.getItem(`students_${subjectId}`) || '[]');
+                return this._sortStudents(JSON.parse(localStorage.getItem(`students_${subjectId}`) || '[]'));
             }
         } else {
-            return JSON.parse(localStorage.getItem(`students_${subjectId}`) || '[]');
+            return this._sortStudents(JSON.parse(localStorage.getItem(`students_${subjectId}`) || '[]'));
         }
     }
 
