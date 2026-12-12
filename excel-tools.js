@@ -324,44 +324,92 @@ class ExcelService {
         }
     }
 
-    static exportFinalGradesToGoogleSheets(students, grades, customUrl = '') {
+    static exportFinalGradesToGoogleSheets(students, grades, customUrl = '', mode = 'both') {
         if (!students || students.length === 0) {
             alert('لا توجد بيانات لتصديرها');
             return;
+        }
+
+        let headerHtml = `
+            <th style="border: 1px solid #000; width: 50px; background-color: #f3f4f6; padding: 8px;">ت</th>
+            <th style="border: 1px solid #000; width: 220px; background-color: #f3f4f6; padding: 8px;">اسم الطالب</th>
+        `;
+        let tsvHeaders = ['ت', 'اسم الطالب'];
+
+        if (mode === 'both') {
+            headerHtml += `
+                <th style="border: 1px solid #000; width: 140px; background-color: #dcfce7; color: #166534; padding: 8px;">الدرجة من 40</th>
+                <th style="border: 1px solid #000; width: 140px; background-color: #ffedd5; color: #9a3412; padding: 8px;">درجة المد</th>
+            `;
+            tsvHeaders.push('الدرجة من 40', 'درجة المد');
+        } else if (mode === 'formative40') {
+            headerHtml += `<th style="border: 1px solid #000; width: 150px; background-color: #dcfce7; color: #166534; padding: 8px;">الدرجة من 40</th>`;
+            tsvHeaders.push('الدرجة من 40');
+        } else if (mode === 'mid') {
+            headerHtml += `<th style="border: 1px solid #000; width: 150px; background-color: #ffedd5; color: #9a3412; padding: 8px;">درجة المد</th>`;
+            tsvHeaders.push('درجة المد');
+        } else {
+            headerHtml += `<th style="border: 1px solid #000; width: 150px; background-color: #dbeafe; color: #1e40af; padding: 8px;">الدرجة النهائية</th>`;
+            tsvHeaders.push('الدرجة النهائية');
         }
 
         let html = `
         <table dir="rtl" style="border-collapse: collapse; text-align: center; font-family: Cairo, Arial, sans-serif;">
             <thead>
                 <tr>
-                    <th style="border: 1px solid #000; width: 50px; background-color: #f3f4f6; padding: 8px;">ت</th>
-                    <th style="border: 1px solid #000; width: 220px; background-color: #f3f4f6; padding: 8px;">اسم الطالب</th>
-                    <th style="border: 1px solid #000; width: 150px; background-color: #dbeafe; color: #1e40af; padding: 8px;">الدرجة النهائية</th>
+                    ${headerHtml}
                 </tr>
             </thead>
             <tbody>
         `;
 
-        let tsvLines = [
-            ['ت', 'اسم الطالب', 'الدرجة النهائية'].join('\t')
-        ];
+        let tsvLines = [tsvHeaders.join('\t')];
 
         students.forEach((student, index) => {
             const g = grades[student.id] || {};
+            const form40 = g.formative !== undefined ? g.formative : 0;
+            const midVal = (g.midExam !== undefined && g.midExam !== null && g.midExam !== '') ? g.midExam : '';
             const final = g.final !== undefined ? g.final : 0;
+
+            const formStyle = form40 < 20
+                ? 'background-color: #fecaca; color: #dc2626;'
+                : 'background-color: #dcfce7; color: #166534;';
+            const midStyle = (midVal !== '' && parseFloat(midVal) < 5)
+                ? 'background-color: #fecaca; color: #dc2626;'
+                : 'background-color: #ffedd5; color: #9a3412;';
             const finalStyle = final < 50
                 ? 'background-color: #fecaca; color: #dc2626;'
                 : 'background-color: #dbeafe; color: #1e40af;';
+
+            let cellsHtml = '';
+            let rowTsv = [index + 1, student.name];
+
+            if (mode === 'both') {
+                cellsHtml = `
+                    <td style="border: 1px solid #000; padding: 6px; ${formStyle} font-weight: bold;">${form40}</td>
+                    <td style="border: 1px solid #000; padding: 6px; ${midStyle} font-weight: bold;">${midVal}</td>
+                `;
+                rowTsv.push(form40, midVal);
+            } else if (mode === 'formative40') {
+                cellsHtml = `<td style="border: 1px solid #000; padding: 6px; ${formStyle} font-weight: bold;">${form40}</td>`;
+                rowTsv.push(form40);
+            } else if (mode === 'mid') {
+                cellsHtml = `<td style="border: 1px solid #000; padding: 6px; ${midStyle} font-weight: bold;">${midVal}</td>`;
+                rowTsv.push(midVal);
+            } else {
+                cellsHtml = `<td style="border: 1px solid #000; padding: 6px; ${finalStyle} font-weight: bold;">${final}</td>`;
+                rowTsv.push(final);
+            }
 
             html += `
                 <tr>
                     <td style="border: 1px solid #000; padding: 6px;">${index + 1}</td>
                     <td style="border: 1px solid #000; padding: 6px; white-space: nowrap;"><strong>${student.name}</strong></td>
-                    <td style="border: 1px solid #000; padding: 6px; ${finalStyle} font-weight: bold;">${final}</td>
+                    ${cellsHtml}
                 </tr>
             `;
 
-            tsvLines.push([index + 1, student.name, final].join('\t'));
+            tsvLines.push(rowTsv.join('\t'));
         });
 
         html += '</tbody></table>';
