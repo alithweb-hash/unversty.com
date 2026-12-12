@@ -246,7 +246,7 @@ class ExcelService {
             const rep = g.report !== undefined ? g.report : '';
             const sem = g.seminar !== undefined ? g.seminar : '';
             const form = g.formative !== undefined ? g.formative : 0;
-            const formStyle = form < 25
+            const formStyle = form < 20
                 ? 'background-color: #fecaca; color: #dc2626;'
                 : 'background-color: #dcfce7;';
             

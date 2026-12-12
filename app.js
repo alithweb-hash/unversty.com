@@ -288,9 +288,9 @@ function setupEvents() {
                 g.quizzes = roundedAvg;
                 const form40 = calculateFormative40(g.quizzes, g.assignment, g.lab, g.practical, g.report, g.seminar);
                 const midVal = parseFloat(g.midExam) || 0;
-                g.formative = parseFloat((form40 + midVal).toFixed(2));
-                g.formativeStatus = g.formative >= 25 ? 'ناجح' : 'راسب';
-                g.final = parseFloat((g.formative + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
+                g.formative = form40;
+                g.formativeStatus = g.formative >= 20 ? 'ناجح' : 'راسب';
+                g.final = parseFloat((g.formative + midVal + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
                 g.status = g.final >= 50 ? 'ناجح' : 'راسب';
             });
             await window.dbService.saveGrades(state.currentSubject, state.grades);
@@ -1946,16 +1946,15 @@ function renderGrades() {
         const fTheo = g.finalTheoretical !== undefined ? g.finalTheoretical : '';
         const fPrac = g.finalPractical !== undefined ? g.finalPractical : '';
         
-        // حساب الأربع حقول قبل المد (من 40) + المد (من 10) ليصبح السعي من 50
-        const form40 = calculateFormative40(qz, asn, lab, prac, rep, sem);
+        // حساب أعلى 4 حقول قبل المد (من 40) بشكل مستقل عن درجة المد (من 10)
+        const form = calculateFormative40(qz, asn, lab, prac, rep, sem);
         const midVal = parseFloat(mid) || 0;
-        const form = parseFloat((form40 + midVal).toFixed(2));
         g.formative = form;
-        const formStatus = form >= 25 ? 'ناجح' : 'راسب';
+        const formStatus = form >= 20 ? 'ناجح' : 'راسب';
         g.formativeStatus = formStatus;
-        const formStatusColor = form >= 25 ? 'green' : 'red';
+        const formStatusColor = form >= 20 ? 'green' : 'red';
         
-        const final = parseFloat((form + (parseFloat(fTheo) || 0) + (parseFloat(fPrac) || 0)).toFixed(2));
+        const final = parseFloat((form + midVal + (parseFloat(fTheo) || 0) + (parseFloat(fPrac) || 0)).toFixed(2));
         g.final = final;
         
         const status = final >= 50 ? 'ناجح' : 'راسب';
@@ -2033,8 +2032,7 @@ function getComputedStudentFinal(studentId) {
 
     const form40 = calculateFormative40(qz, asn, g.lab, g.practical, g.report, g.seminar);
     const midVal = parseFloat(g.midExam) || 0;
-    const form = parseFloat((form40 + midVal).toFixed(2));
-    const final = parseFloat((form + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
+    const final = parseFloat((form40 + midVal + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
     return final;
 }
 
@@ -2073,15 +2071,14 @@ window.updateGrade = function(studentId, field, value) {
     const val = value === '' ? '' : (parseFloat(value) || 0);
     state.grades[studentId][field] = val;
     
-    // Auto calculate totals (4 fields before mid + mid = out of 50)
+    // Auto calculate totals (Formative out of 40 separately; Final = Formative + Mid + Final Exam out of 100)
     const g = state.grades[studentId];
-    const form40 = calculateFormative40(g.quizzes, g.assignment, g.lab, g.practical, g.report, g.seminar);
+    const formative = calculateFormative40(g.quizzes, g.assignment, g.lab, g.practical, g.report, g.seminar);
     const midVal = parseFloat(g.midExam) || 0;
-    const formative = parseFloat((form40 + midVal).toFixed(2));
     g.formative = formative;
-    g.formativeStatus = formative >= 25 ? 'ناجح' : 'راسب';
+    g.formativeStatus = formative >= 20 ? 'ناجح' : 'راسب';
     
-    const final = parseFloat((formative + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
+    const final = parseFloat((formative + midVal + (parseFloat(g.finalTheoretical) || 0) + (parseFloat(g.finalPractical) || 0)).toFixed(2));
     g.final = final;
     
     g.status = final >= 50 ? 'ناجح' : 'راسب';
@@ -2093,7 +2090,7 @@ window.updateGrade = function(studentId, field, value) {
         const formStatusEl = tr.querySelector('.formative-status');
         if (formStatusEl) {
             formStatusEl.textContent = g.formativeStatus;
-            formStatusEl.style.color = formative >= 25 ? 'green' : 'red';
+            formStatusEl.style.color = formative >= 20 ? 'green' : 'red';
         }
         tr.querySelector('.final-total').textContent = final;
         const statusEl = tr.querySelector('.status-note');
